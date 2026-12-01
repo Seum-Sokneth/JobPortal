@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -9,6 +9,8 @@ import {
   Search,
   Users,
 } from 'lucide-react';
+import { getCompanies, getCompany } from '../service/companyService';
+import type { Company as ApiCompany } from '../types/company';
 
 export interface Company {
   id: string;
@@ -18,60 +20,36 @@ export interface Company {
   location: string;
   employeeCount: number;
   contactEmail: string;
+  contactTelegram: string;
   description: string;
+  website?: string;
   isHiring?: boolean;
 }
 
-const sampleCompanies: Company[] = [
-  {
-    id: '1',
-    name: 'Acme Corporation',
-    logoUrl: 'https://images.unsplash.com/photo-1549923746-c502d488b3ea?w=150&auto=format&fit=crop&q=80',
-    industry: 'Cloud Infrastructure',
-    location: 'San Francisco, CA',
-    employeeCount: 250,
-    contactEmail: 'contact@acme.corp',
-    description: 'Building next-generation cloud automation tools for enterprise developers.',
-    isHiring: true,
-  },
-  {
-    id: '2',
-    name: 'Nexus Dynamics',
-    logoUrl: 'https://images.unsplash.com/photo-1572021335469-31706a17aaef?w=150&auto=format&fit=crop&q=80',
-    industry: 'Fintech & AI',
-    location: 'New York, NY',
-    employeeCount: 120,
-    contactEmail: 'careers@nexusdynamics.io',
-    description: 'Empowering algorithmic trading strategies with cutting-edge real-time AI.',
-    isHiring: true,
-  },
-  {
-    id: '3',
-    name: 'EcoSphere Labs',
-    logoUrl: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=150&auto=format&fit=crop&q=80',
-    industry: 'CleanTech',
-    location: 'Austin, TX',
-    employeeCount: 45,
-    contactEmail: 'hello@ecospherelabs.com',
-    description: 'Developing sustainable hardware and smart software for clean energy monitoring.',
-    isHiring: false,
-  },
-  {
-    id: '4',
-    name: 'Pulse Health',
-    logoUrl: 'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=150&auto=format&fit=crop&q=80',
-    industry: 'HealthTech',
-    location: 'Boston, MA',
-    employeeCount: 500,
-    contactEmail: 'info@pulsehealth.org',
-    description: 'Connecting patients and clinicians through scalable telemedicine platforms.',
-    isHiring: true,
-  },
-];
+const toCompanyView = (company: ApiCompany): Company => ({
+  id: String(company.id), name: company.name,
+  logoUrl: company.logo_url || company.logo_company || `https://ui-avatars.com/api/?name=${encodeURIComponent(company.name)}&background=eef2ff&color=3730a3`,
+  industry: company.title || 'Company', location: company.location || 'Location not provided',
+  employeeCount: Number(company.total_employee) || 0,
+  contactEmail: company.contact || '',
+  contactTelegram: company.contact_telegram || '',
+  description: company.description || '',
+  website: company.website || undefined,
+  isHiring: company.status === 'approved',
+});
 
 export const CompanyGrid: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [companies] = useState<Company[]>(sampleCompanies);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    getCompanies()
+      .then((items) => setCompanies(items.map(toCompanyView)))
+      .catch(() => setError('Could not load companies. Please try again later.'))
+      .finally(() => setLoading(false));
+  }, []);
 
   const filteredCompanies = companies.filter(
     (c) =>
@@ -103,7 +81,9 @@ export const CompanyGrid: React.FC = () => {
       </div>
 
       {/* Cards Grid */}
-      {filteredCompanies.length > 0 ? (
+      {loading ? <p className="py-12 text-center text-gray-500">Loading companies…</p> : error ? (
+        <p role="alert" className="py-12 text-center text-red-600">{error}</p>
+      ) : filteredCompanies.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCompanies.map((company) => (
             <CompanyCard key={company.id} company={company} />
@@ -150,10 +130,18 @@ export const CompanyCard: React.FC<{ company: Company }> = ({ company }) => {
           )}
         </div>
 
-        {/* Description */}
-        <p className="text-gray-600 text-sm line-clamp-2 mb-6">
-          {company.description}
-        </p>
+        {/* Company website */}
+        {company.website && (
+          <a
+            href={/^https?:\/\//i.test(company.website) ? company.website : `https://${company.website}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mb-6 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline"
+          >
+            Visit my website
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </a>
+        )}
 
         {/* Company Details */}
         <div className="space-y-2.5 py-4 border-t border-b border-gray-100 text-xs text-gray-600">
@@ -182,7 +170,13 @@ export const CompanyCard: React.FC<{ company: Company }> = ({ company }) => {
       {/* Card Footer Actions */}
       <div className="mt-6 flex items-center gap-3">
         <a
-          href={`mailto:${company.contactEmail}`}
+          href={company.contactTelegram
+            ? (/^https?:\/\//i.test(company.contactTelegram)
+              ? company.contactTelegram
+              : `https://t.me/${company.contactTelegram.replace(/^@/, '')}`)
+            : `mailto:${company.contactEmail}`}
+          target={company.contactTelegram ? '_blank' : undefined}
+          rel={company.contactTelegram ? 'noreferrer' : undefined}
           className="flex-1 text-center py-2.5 px-4 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl border border-gray-200 transition-colors"
         >
           Contact Us
@@ -201,7 +195,20 @@ export const CompanyCard: React.FC<{ company: Company }> = ({ company }) => {
 
 export const CompanyProfile: React.FC = () => {
   const { companyId } = useParams<{ companyId: string }>();
-  const company = sampleCompanies.find((item) => item.id === companyId);
+  const [company, setCompany] = useState<Company | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!companyId) return;
+    let active = true;
+    getCompany(companyId)
+      .then((item) => { if (active) setCompany(toCompanyView(item)); })
+      .catch(() => { if (active) setCompany(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [companyId]);
+
+  if (loading) return <main className="mx-auto max-w-7xl px-4 py-8 text-gray-600">Loading company profile…</main>;
 
   if (!company) {
     return (
@@ -233,7 +240,12 @@ export const CompanyProfile: React.FC = () => {
             <p className="mt-2 text-blue-600">{company.industry}</p>
           </div>
         </div>
-        <p className="mt-6 text-gray-600">{company.description}</p>
+        {company.description && (
+          <section className="mt-6">
+            <h2 className="text-lg font-semibold text-gray-900">About the company</h2>
+            <p className="mt-2 whitespace-pre-wrap text-gray-600">{company.description}</p>
+          </section>
+        )}
         <div className="mt-6 space-y-3 border-t border-gray-100 pt-6 text-sm text-gray-600">
           <p className="flex items-center gap-2">
             <MapPin className="h-4 w-4" />
@@ -250,6 +262,17 @@ export const CompanyProfile: React.FC = () => {
             <Mail className="h-4 w-4" />
             {company.contactEmail}
           </a>
+          {company.contactTelegram && (
+            <a
+              href={/^https?:\/\//i.test(company.contactTelegram) ? company.contactTelegram : `https://t.me/${company.contactTelegram.replace(/^@/, '')}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 text-blue-600 hover:underline"
+            >
+              <span aria-hidden="true">✈</span>
+              {company.contactTelegram}
+            </a>
+          )}
         </div>
       </article>
     </main>

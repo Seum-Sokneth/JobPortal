@@ -26,4 +26,10 @@ export interface Job {
   qualifications?: string[];
   techStack?: string[];
   contact?: string;
+  companyId?: number;
+  departmentId?: number;
+  companyWebsite?: string;
+  companySize?: number;
+  experienceLevel?: string;
+  benefits?: string[];
 }

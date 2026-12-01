@@ -188,12 +188,12 @@ export const ApplyJobModal: React.FC<ApplyJobModalProps> = ({
             {/* Resume Upload Dropzone */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Resume / CV (PDF, DOCX) <span className="text-red-500">*</span>
+                Resume / CV (PDF) <span className="text-red-500">*</span>
               </label>
               <div className="relative border-2 border-dashed border-slate-200 hover:border-indigo-400 rounded-xl p-4 text-center transition-colors bg-slate-50/50 hover:bg-slate-50 cursor-pointer">
                 <input
                   type="file"
-                  accept=".pdf,.doc,.docx"
+                  accept=".pdf,application/pdf"
                   onChange={handleFileChange}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
@@ -208,7 +208,7 @@ export const ApplyJobModal: React.FC<ApplyJobModalProps> = ({
                     <p className="text-xs text-slate-600 font-medium">
                       Click to upload or drag & drop
                     </p>
-                    <p className="text-[10px] text-slate-400">PDF or DOCX (Max 5MB)</p>
+                    <p className="text-[10px] text-slate-400">PDF only (Max 5MB)</p>
                   </div>
                 )}
               </div>

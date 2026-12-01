@@ -68,18 +68,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   return (
-    <section className="relative bg-gradient-to-b from-indigo-50/70 via-white to-white pt-12 pb-20 overflow-hidden">
+    <section className="relative bg-gradient-to-b via-white to-white pt-12 pb-20 overflow-hidden">
       {/* Decorative Background Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-indigo-200/30 blur-3xl rounded-full pointer-events-none -z-10" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 blur-3xl rounded-full pointer-events-none -z-10" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Headlines */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-100/80 text-indigo-700 text-xs sm:text-sm font-semibold tracking-wide">
+          {/* <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-100/80 text-xs sm:text-sm font-semibold tracking-wide">
             <TrendingUp className="h-4 w-4" />
             <span>Over 10,000+ active jobs available right now</span>
-          </div>
+          </div> */}
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight">
             Find the Job That Fits Your <span className="text-indigo-600">Future</span>
@@ -149,7 +149,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </form>
 
           {/* Popular Tag Buttons */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-slate-500">
+          <div className="mt-4 flex flex-wrap mt-15 items-center justify-center gap-2 text-xs sm:text-sm text-slate-500">
             <span className="font-medium text-slate-700">Popular Searches:</span>
             {POPULAR_TAGS.map((tag) => (
               <button
@@ -165,7 +165,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </div>
 
         {/* Platform Metrics */}
-        <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto pt-8 border-t border-slate-200/60">
+        {/* <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto pt-8 border-t border-slate-200/60">
           <div className="text-center">
             <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">12,500+</p>
             <p className="text-xs sm:text-sm text-slate-500 font-medium">Live Job Openings</p>
@@ -182,7 +182,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">24h</p>
             <p className="text-xs sm:text-sm text-slate-500 font-medium">Avg. Response Time</p>
           </div>
-        </div>
+        </div> */}
 
       </div>
     </section>

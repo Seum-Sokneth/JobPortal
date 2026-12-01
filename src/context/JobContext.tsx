@@ -1,6 +1,7 @@
 import {
   createContext,
   useCallback,
+  useEffect,
   useContext,
   useMemo,
   useState,
@@ -8,9 +9,11 @@ import {
 } from 'react';
 import type { Job } from '../types/job';
 import { useAuth } from './Authcontext';
+import { getSavedJobs, removeSavedJob, saveJob } from '../service/savejobService';
+import type { SaveJob } from '../types/savejob';
+import { mapJobPost } from '../utils/jobPostMapper';
 
 const JOBS_STORAGE_KEY = 'jobPortalJobs';
-const SAVED_JOBS_STORAGE_KEY = 'jobPortalSavedJobs';
 
 const DEFAULT_JOBS: Job[] = [
   {
@@ -60,9 +63,12 @@ const DEFAULT_JOBS: Job[] = [
 interface JobContextValue {
   jobs: Job[];
   addJob: (job: Job) => void;
+  updateJob: (job: Job) => void;
   deleteJob: (jobId: string) => void;
   setJobStatus: (jobId: string, status: 'approved' | 'rejected') => void;
-  toggleSaved: (jobId: string) => void;
+  savedJobs: Job[];
+  isSavedJobsLoading: boolean;
+  toggleSaved: (jobId: string) => Promise<void>;
 }
 
 const JobContext = createContext<JobContextValue | undefined>(undefined);
@@ -96,37 +102,41 @@ function readStoredJobs(): Job[] {
   return DEFAULT_JOBS;
 }
 
-function readSavedJobsByUser(): Record<string, string[]> {
-  const storedSavedJobs = window.localStorage.getItem(SAVED_JOBS_STORAGE_KEY);
-  if (!storedSavedJobs) return {};
-
-  try {
-    const parsedSavedJobs: unknown = JSON.parse(storedSavedJobs);
-    if (
-      typeof parsedSavedJobs === 'object'
-      && parsedSavedJobs !== null
-      && !Array.isArray(parsedSavedJobs)
-      && Object.values(parsedSavedJobs).every(
-        (jobIds) => Array.isArray(jobIds) && jobIds.every((jobId) => typeof jobId === 'string'),
-      )
-    ) {
-      return parsedSavedJobs as Record<string, string[]>;
-    }
-  } catch (error) {
-    console.error('Could not read saved jobs.', error);
-  }
-
-  window.localStorage.removeItem(SAVED_JOBS_STORAGE_KEY);
-  return {};
-}
-
 export function JobProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [jobs, setJobs] = useState<Job[]>(readStoredJobs);
-  const [savedJobsByUser, setSavedJobsByUser] = useState<Record<string, string[]>>(readSavedJobsByUser);
+  const [savedJobRecords, setSavedJobRecords] = useState<SaveJob[]>([]);
+  const [isSavedJobsLoading, setIsSavedJobsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!user || user.role !== 'jobseeker') {
+      setSavedJobRecords([]);
+      setIsSavedJobsLoading(false);
+      return;
+    }
+
+    let active = true;
+    setIsSavedJobsLoading(true);
+    getSavedJobs()
+      .then((records) => { if (active) setSavedJobRecords(records); })
+      .catch((error: unknown) => {
+        console.error('Could not load saved jobs from the server.', error);
+        if (active) setSavedJobRecords([]);
+      })
+      .finally(() => { if (active) setIsSavedJobsLoading(false); });
+
+    return () => { active = false; };
+  }, [user?.id, user?.role]);
+
   const savedJobIds = useMemo(
-    () => user?.role === 'jobseeker' ? savedJobsByUser[user.id] ?? [] : [],
-    [user, savedJobsByUser],
+    () => new Set(savedJobRecords.map((record) => String(record.job_id))),
+    [savedJobRecords],
+  );
+  const savedJobListings = useMemo(
+    () => savedJobRecords.flatMap((record) => record.job
+      ? [{ ...mapJobPost(record.job), isSaved: true }]
+      : []),
+    [savedJobRecords],
   );
 
   const updateJobs = useCallback((update: (currentJobs: Job[]) => Job[]) => {
@@ -141,6 +151,12 @@ export function JobProvider({ children }: { children: ReactNode }) {
     updateJobs((currentJobs) => [job, ...currentJobs]);
   }, [updateJobs]);
 
+  const updateJob = useCallback((updatedJob: Job) => {
+    updateJobs((currentJobs) => currentJobs.some((job) => job.id === updatedJob.id)
+      ? currentJobs.map((job) => job.id === updatedJob.id ? updatedJob : job)
+      : [updatedJob, ...currentJobs]);
+  }, [updateJobs]);
+
   const deleteJob = useCallback((jobId: string) => {
     updateJobs((currentJobs) => currentJobs.filter((job) => job.id !== jobId));
   }, [updateJobs]);
@@ -151,29 +167,43 @@ export function JobProvider({ children }: { children: ReactNode }) {
     );
   }, [updateJobs]);
 
-  const toggleSaved = useCallback((jobId: string) => {
+  const toggleSaved = useCallback(async (jobId: string) => {
     if (!user || user.role !== 'jobseeker') {
-      throw new Error('Only job seekers can save jobs.');
+      return;
     }
 
-    setSavedJobsByUser((currentSavedJobs) => {
-      const currentJobIds = currentSavedJobs[user.id] ?? [];
-      const nextJobIds = currentJobIds.includes(jobId)
-        ? currentJobIds.filter((currentJobId) => currentJobId !== jobId)
-        : [...currentJobIds, jobId];
-      const nextSavedJobs = { ...currentSavedJobs, [user.id]: nextJobIds };
-      window.localStorage.setItem(SAVED_JOBS_STORAGE_KEY, JSON.stringify(nextSavedJobs));
-      return nextSavedJobs;
-    });
-  }, [user]);
+    const jobPostId = Number(jobId);
+    if (!Number.isInteger(jobPostId) || jobPostId < 1) {
+      console.error('This job cannot be saved because it has no valid server ID.');
+      return;
+    }
+
+    const existing = savedJobRecords.find((record) => record.job_id === jobPostId);
+    try {
+      if (existing) {
+        await removeSavedJob(existing.id);
+        setSavedJobRecords((current) => current.filter((record) => record.id !== existing.id));
+      } else {
+        const savedJob = await saveJob(jobPostId);
+        setSavedJobRecords((current) => current.some((record) => record.job_id === jobPostId)
+          ? current
+          : [savedJob, ...current]);
+      }
+    } catch (error) {
+      console.error('Could not update saved jobs on the server.', error);
+    }
+  }, [user, savedJobRecords]);
 
   const value = useMemo(() => ({
-    jobs: jobs.map((job) => ({ ...job, isSaved: savedJobIds.includes(job.id) })),
+    jobs: jobs.map((job) => ({ ...job, isSaved: savedJobIds.has(job.id) })),
+    savedJobs: savedJobListings,
+    isSavedJobsLoading,
     addJob,
+    updateJob,
     deleteJob,
     setJobStatus,
     toggleSaved,
-  }), [jobs, savedJobIds, addJob, deleteJob, setJobStatus, toggleSaved]);
+  }), [jobs, savedJobIds, savedJobListings, isSavedJobsLoading, addJob, updateJob, deleteJob, setJobStatus, toggleSaved]);
 
   return <JobContext.Provider value={value}>{children}</JobContext.Provider>;
 }

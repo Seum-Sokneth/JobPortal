@@ -1,11 +1,37 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/Authcontext';
+import axios from 'axios';
+import { googleLoginUser, loginUser } from '../../service/authService';
+import type { AuthUser } from '../../context/Authcontext';
+
+interface GoogleCredentialResponse {
+  credential: string;
+}
+
+interface GoogleIdentityServices {
+  accounts: {
+    id: {
+      initialize: (options: {
+        client_id: string;
+        callback: (response: GoogleCredentialResponse) => void;
+      }) => void;
+      renderButton: (element: HTMLElement, options: { theme: string; size: string; width: number; text: string }) => void;
+    };
+  };
+}
+
+declare global {
+  interface Window {
+    google?: GoogleIdentityServices;
+  }
+}
 
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, login, user } = useAuth();
+  const googleButtonRef = useRef<HTMLDivElement>(null);
   const requestedPath = location.state?.from;
   const redirectTo = user?.role === 'jobseeker'
     ? '/profile'
@@ -20,6 +46,70 @@ export default function App() {
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [authError, setAuthError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [googleReady, setGoogleReady] = useState(false);
+  const [googleRole, setGoogleRole] = useState<'seeker' | 'employer'>('seeker');
+
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) return;
+
+    if (window.google) {
+      setGoogleReady(true);
+      return;
+    }
+
+    const existingScript = document.querySelector<HTMLScriptElement>('script[data-google-identity]');
+    const script = existingScript ?? document.createElement('script');
+    if (!existingScript) {
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.dataset.googleIdentity = 'true';
+      document.head.appendChild(script);
+    }
+
+    const handleLoad = () => setGoogleReady(true);
+    script.addEventListener('load', handleLoad);
+    if (window.google) setGoogleReady(true);
+
+    return () => script.removeEventListener('load', handleLoad);
+  }, []);
+
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!googleReady || !clientId || !window.google || !googleButtonRef.current) return;
+
+    googleButtonRef.current.replaceChildren();
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: async ({ credential }) => {
+        setAuthError('');
+        setLoading(true);
+        try {
+          const response = await googleLoginUser({ id_token: credential, role: googleRole });
+          const authenticatedUser: AuthUser = {
+            ...response.data,
+            role: response.data.role === 'seeker' ? 'jobseeker' : response.data.role,
+          };
+          login(response.token, authenticatedUser);
+          navigate(googleRole === 'seeker' ? '/profile' : '/dashboard', { replace: true });
+        } catch (error: unknown) {
+          setAuthError(axios.isAxiosError(error)
+            ? error.response?.data?.message || 'Google sign-in failed. Please try again.'
+            : 'Google sign-in failed. Please try again.');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+    window.google.accounts.id.renderButton(googleButtonRef.current, {
+      theme: 'outline',
+      size: 'large',
+      width: 360,
+      text: 'continue_with',
+    });
+  }, [googleReady, googleRole, login, navigate]);
 
   const validate = () => {
     const newErrors: { email?: string; password?: string } = {};
@@ -38,63 +128,34 @@ export default function App() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setAuthError('');
     if (validate()) {
       if (isAuthenticated) {
         navigate(redirectTo, { replace: true });
         return;
       }
 
-      const demoUsers = [
-        {
-          email: 'employer@demo.com',
-          password: 'employer123',
-          id: 'employer-demo-001',
-          name: 'Demo Employer',
-          role: 'employer' as const,
-        },
-        {
-          email: 'seeker@demo.com',
-          password: 'seeker123',
-          id: 'seeker-demo-001',
-          name: 'Demo Job Seeker',
-          role: 'jobseeker' as const,
-        },
-        {
-          email: 'admin@demo.com',
-          password: 'admin123',
-          id: 'admin-demo-001',
-          name: 'Demo Admin',
-          role: 'admin' as const,
-        },
-      ];
-      const demoUser = demoUsers.find(
-        (account) => account.email === email.trim().toLowerCase() && account.password === password,
-      );
-
-      if (!demoUser) {
-        setAuthError('Invalid demo credentials. Use one of the demo accounts below.');
-        return;
+      setLoading(true);
+      try {
+        const response = await loginUser({ email: email.trim(), password });
+        const authenticatedUser: AuthUser = {
+          ...response.data,
+          role: response.data.role === 'seeker' ? 'jobseeker' : response.data.role,
+          phone: response.seeker_profile?.phone ?? null,
+        };
+        login(response.token, authenticatedUser);
+        const destination = authenticatedUser.role === 'jobseeker' ? '/profile' : '/dashboard';
+        const safeRequestedPath = typeof requestedPath === 'string' && requestedPath.startsWith('/') && !requestedPath.startsWith('//');
+        navigate(safeRequestedPath ? requestedPath : destination, { replace: true });
+      } catch (error: unknown) {
+        setAuthError(axios.isAxiosError(error)
+          ? error.response?.data?.message || 'Login failed. Check your credentials and try again.'
+          : 'Something went wrong. Please try again.');
+      } finally {
+        setLoading(false);
       }
-
-      login(`demo-${demoUser.role}-session`, {
-        id: demoUser.id,
-        name: demoUser.name,
-        email: demoUser.email,
-        role: demoUser.role,
-      });
-      navigate(
-        typeof requestedPath === 'string'
-          && requestedPath.startsWith('/')
-          && !requestedPath.startsWith('//')
-          && demoUser.role !== 'jobseeker'
-          ? requestedPath
-          : demoUser.role === 'jobseeker'
-            ? '/profile'
-            : '/dashboard',
-        { replace: true },
-      );
     }
   };
 
@@ -202,16 +263,41 @@ export default function App() {
             type="submit"
             className="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-xl shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 active:scale-[0.99]"
           >
-            Log In
+            {loading ? 'Logging in...' : 'Log In'}
           </button>
         </form>
 
-        <div className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/70 p-4 text-xs text-slate-700">
-          <p className="font-semibold text-slate-900">Demo accounts</p>
-          <p className="mt-2">Employer: employer@demo.com / employer123</p>
-          <p className="mt-1">Job seeker: seeker@demo.com / seeker123</p>
-          <p className="mt-1">Admin: admin@demo.com / admin123</p>
+        <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
+          <span className="h-px flex-1 bg-slate-200" />
+          <span>OR CONTINUE WITH GOOGLE</span>
+          <span className="h-px flex-1 bg-slate-200" />
         </div>
+        <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+          {(['seeker', 'employer'] as const).map((role) => (
+            <button
+              key={role}
+              type="button"
+              onClick={() => setGoogleRole(role)}
+              className={`rounded-md py-2 text-sm font-medium transition-all ${googleRole === role ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {role === 'seeker' ? 'Job Seeker' : 'Employer'}
+            </button>
+          ))}
+        </div>
+        {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+          <div className="flex min-h-10 justify-center" ref={googleButtonRef} />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAuthError('Google sign-in is not configured yet. Add VITE_GOOGLE_CLIENT_ID to the frontend .env file.')}
+            className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+          >
+            <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
+              <path fill="#4285F4" d="M43.611 20.083H42V20H24v8h11.303A12 12 0 1 1 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657A19.93 19.93 0 0 0 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917Z" />
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+        )}
 
         {/* Footer */}
         <div className="mt-8 text-center text-xs text-slate-500">

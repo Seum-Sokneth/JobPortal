@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "./";
 
 @keyframes infinite-scroll {
   from { transform: translateX(0); }

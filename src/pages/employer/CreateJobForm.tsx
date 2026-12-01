@@ -1,4 +1,4 @@
-import React, { useState, type ChangeEvent, type FormEvent } from 'react';
+import React, { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { 
   Briefcase, 
   MapPin, 
@@ -11,6 +11,9 @@ import {
   Send 
 } from 'lucide-react';
 import { getLocalDateInputValue } from '../../utils/jobDate';
+import { getJobDepartments } from '../../service/jobPostService';
+import type { Department } from '../../types/jobPost';
+import axios from 'axios';
 
 // Form Data Type Definition
 export interface JobFormData {
@@ -33,8 +36,11 @@ export interface JobFormData {
 }
 
 interface CreateJobFormProps {
-  onSubmitSuccess?: (data: JobFormData) => void;
+  onSubmitSuccess?: (data: JobFormData) => void | Promise<void>;
   onCancel?: () => void;
+  initialData?: JobFormData;
+  submitLabel?: string;
+  readOnlyCompanyFields?: boolean;
 }
 
 const PRESET_BENEFITS = [
@@ -47,10 +53,10 @@ const PRESET_BENEFITS = [
   'Parental Leave'
 ];
 
-export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, onCancel }) => {
-  const [formData, setFormData] = useState<JobFormData>({
+export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, onCancel, initialData, submitLabel = 'Publish Job', readOnlyCompanyFields = false }) => {
+  const [formData, setFormData] = useState<JobFormData>(initialData ?? {
     title: '',
-    department: 'Engineering',
+    department: '',
     location: '',
     postedDate: getLocalDateInputValue(),
     deadline: '',
@@ -68,6 +74,27 @@ export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, o
   });
 
   const [currentSkill, setCurrentSkill] = useState<string>('');
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [isLoadingDepartments, setIsLoadingDepartments] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getJobDepartments()
+      .then((items) => {
+        if (!active) return;
+        setDepartments(items);
+        if (items.length > 0) {
+          setFormData((previous) => ({ ...previous, department: previous.department || String(items[0].id) }));
+        }
+      })
+      .catch(() => {
+        if (active) setSubmitError('Could not load job departments. Please try again later.');
+      })
+      .finally(() => { if (active) setIsLoadingDepartments(false); });
+    return () => { active = false; };
+  }, []);
 
   // Handle standard text / select inputs
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -108,11 +135,25 @@ export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, o
   };
 
   // Form Submit Handler
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-
-    if (onSubmitSuccess) {
-      onSubmitSuccess(formData);
+    if (!onSubmitSuccess) return;
+    setIsSubmitting(true);
+    setSubmitError('');
+    try {
+      await onSubmitSuccess(formData);
+    } catch (error) {
+      const validationErrors = axios.isAxiosError(error)
+        ? error.response?.data?.errors as Record<string, string[]> | undefined
+        : undefined;
+      const messages = validationErrors ? Object.values(validationErrors).flat() : [];
+      setSubmitError(messages.length
+        ? messages.join(' ')
+        : axios.isAxiosError(error)
+          ? error.response?.data?.message ?? 'Could not create the job post.'
+          : 'Could not create the job post. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -163,15 +204,15 @@ export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, o
                 <Building2 className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
                 <select
                   name="department"
+                  required
+                  disabled={isLoadingDepartments || departments.length === 0}
                   value={formData.department}
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#6B21A8]/20 focus:border-[#6B21A8] text-sm bg-white transition-colors"
                 >
-                  <option value="Engineering">Engineering</option>
-                  <option value="Product & Design">Product & Design</option>
-                  <option value="Marketing">Marketing</option>
-                  <option value="Sales & Finance">Sales & Finance</option>
-                  <option value="Human Resources">Human Resources</option>
+                  {isLoadingDepartments ? <option value="">Loading departments…</option> : departments.map((department) => (
+                    <option key={department.id} value={String(department.id)}>{department.name}</option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -187,12 +228,14 @@ export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, o
                   type="text"
                   name="location"
                   required
+                  disabled={readOnlyCompanyFields}
                   value={formData.location}
                   onChange={handleChange}
                   placeholder="e.g. Phnom Penh, Cambodia (or Remote)"
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#6B21A8]/20 focus:border-[#6B21A8] text-sm transition-colors"
                 />
               </div>
+              {readOnlyCompanyFields && <p className="mt-1 text-xs text-slate-500">Update company location in your company profile.</p>}
             </div>
 
             {/* Posting and application dates */}
@@ -440,11 +483,13 @@ export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, o
             name="contact"
             type="text"
             required
+            disabled={readOnlyCompanyFields}
             value={formData.contact}
             onChange={handleChange}
             placeholder="Email address or phone number for applicants"
             className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm transition-colors focus:border-[#6B21A8] focus:outline-none focus:ring-2 focus:ring-[#6B21A8]/20"
           />
+          {readOnlyCompanyFields && <p className="mt-1 text-xs text-slate-500">Update company contact in your company profile.</p>}
         </div>
 
         {/* Section 7: Benefits Checkboxes */}
@@ -475,6 +520,7 @@ export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, o
         </div>
 
         {/* Form Footer Actions */}
+        {submitError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{submitError}</p>}
         <div className="pt-6 border-t border-gray-100 flex items-center justify-end gap-3">
           {onCancel && (
             <button
@@ -487,9 +533,10 @@ export const CreateJobForm: React.FC<CreateJobFormProps> = ({ onSubmitSuccess, o
           )}
           <button
             type="submit"
-            className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#6B21A8] hover:bg-[#581c87] transition-all shadow-md flex items-center gap-2"
+            disabled={isSubmitting || isLoadingDepartments || departments.length === 0}
+            className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#6B21A8] hover:bg-[#581c87] transition-all shadow-md flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Send className="w-4 h-4" /> Publish Job
+            <Send className="w-4 h-4" /> {isSubmitting ? 'Saving…' : submitLabel}
           </button>
         </div>
       </form>

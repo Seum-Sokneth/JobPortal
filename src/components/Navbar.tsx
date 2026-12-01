@@ -6,7 +6,8 @@ import {
   Bookmark, 
   Menu, 
   X, 
-  PlusCircle
+  PlusCircle,
+  UserRound,
 } from 'lucide-react';
 import { useAuth } from '../context/Authcontext';
 
@@ -98,8 +99,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
                     </a>
                     <Link
                       to="/profile"
-                      className="px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50 transition-colors"
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50 transition-colors"
                     >
+                      <UserRound className="h-4 w-4" aria-hidden="true" />
                       Profile
                     </Link>
                   </>
@@ -184,7 +186,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
                   </div>
                 </div>
                 {user.role === 'jobseeker' ? (
-                  <Link to="/profile" onClick={() => setIsMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50">My Profile</Link>
+                  <Link to="/profile" onClick={() => setIsMobileMenuOpen(false)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50">
+                    <UserRound className="h-4 w-4" aria-hidden="true" />
+                    My Profile
+                  </Link>
                 ) : (
                   <Link to="/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50">Dashboard</Link>
                 )}

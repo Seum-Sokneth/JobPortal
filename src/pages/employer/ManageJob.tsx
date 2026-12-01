@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   BriefcaseBusiness,
@@ -6,11 +6,15 @@ import {
   Eye,
   Trash2,
   X,
+  Pencil,
 } from "lucide-react";
 import { useAuth } from "../../context/Authcontext";
 import { useJobs } from "../../context/JobContext";
 import type { Job } from "../../types/job";
 import { formatJobDate } from "../../utils/jobDate";
+import CreateJobForm, { type JobFormData } from "./CreateJobForm";
+import { getEmployerJobPosts, updateJobPost } from "../../service/jobPostService";
+import { mapJobPost } from "../../utils/jobPostMapper";
 
 type JobFilter = "All" | "Pending" | "Approved" | "Rejected";
 
@@ -22,27 +26,114 @@ function getStatus(job: Job): NonNullable<Job["status"]> {
 
 function formatStatus(status: NonNullable<Job["status"]>): string {
   return status === "approved"
-    ? "Published"
+    ? "Approved"
     : status === "pending"
       ? "Pending review"
       : "Rejected";
 }
 
+function toEditFormData(job: Job): JobFormData {
+  const type: JobFormData["employmentType"] = job.type === "Full-Time"
+    ? "Full-time"
+    : job.type === "Part-Time"
+      ? "Part-time"
+      : job.type;
+  const experience = (job.experienceLevel ?? "mid-level").toLowerCase();
+  const experienceLevel: JobFormData["experienceLevel"] = experience.includes("entry")
+    ? "Entry Level"
+    : experience.includes("senior")
+      ? "Senior Level"
+      : experience.includes("executive") || experience.includes("lead")
+        ? "Lead / Executive"
+        : "Mid Level";
+  const dateForInput = (value?: string) => value?.split("T")[0] ?? "";
+
+  return {
+    title: job.title,
+    department: job.departmentId ? String(job.departmentId) : "",
+    location: job.location,
+    postedDate: dateForInput(job.postedDate),
+    deadline: dateForInput(job.deadline),
+    employmentType: type,
+    experienceLevel,
+    salaryMin: job.salary.min ? String(job.salary.min) : "",
+    salaryMax: job.salary.max ? String(job.salary.max) : "",
+    currency: job.salary.currency === "$" ? "USD" : job.salary.currency,
+    description: job.description ?? "",
+    responsibilities: (job.responsibilities ?? []).join("\n"),
+    qualifications: (job.qualifications ?? job.requirements ?? []).join("\n"),
+    requiredTechStack: job.techStack ?? job.tags,
+    contact: job.contact ?? "",
+    benefits: job.benefits ?? [],
+  };
+}
+
 export default function ManageJob() {
   const { user } = useAuth();
-  const { jobs, deleteJob } = useJobs();
+  const { jobs, deleteJob, updateJob } = useJobs();
   const [activeFilter, setActiveFilter] = useState<JobFilter>("All");
   const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
+  const [jobToEdit, setJobToEdit] = useState<Job | null>(null);
   const [deletedJobTitle, setDeletedJobTitle] = useState<string | null>(null);
+  const [apiEmployerJobs, setApiEmployerJobs] = useState<Job[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    getEmployerJobPosts()
+      .then((posts) => {
+        if (!active) return;
+        setApiEmployerJobs(posts.map((post) => ({ ...mapJobPost(post), postedBy: user?.email })));
+      })
+      .catch(() => { /* Keep the saved local statuses if the public API is unavailable. */ });
+    return () => { active = false; };
+  }, [user?.id, user?.email]);
 
   const employerJobs = useMemo(
-    () => jobs.filter((job) => job.postedBy === user?.email),
-    [jobs, user?.email],
+    () => {
+      const combined = new Map(jobs
+        .filter((job) => job.postedBy === user?.email)
+        .map((job) => [job.id, job]));
+      apiEmployerJobs.forEach((job) => combined.set(job.id, job));
+      return [...combined.values()];
+    },
+    [apiEmployerJobs, jobs, user?.email],
   );
   const filteredJobs = employerJobs.filter(
-    (job) =>
-      activeFilter === "All" || getStatus(job) === activeFilter.toLowerCase(),
+    (job) => activeFilter === "All" || getStatus(job) === activeFilter.toLowerCase(),
   );
+
+  const statusForJob = (job: Job) => getStatus(job);
+
+  const handleEdit = async (data: JobFormData) => {
+    if (!jobToEdit?.companyId) throw new Error("This job is missing its company ID. Repost it to enable editing.");
+    const updatedPost = await updateJobPost(jobToEdit.id, {
+      company_id: jobToEdit.companyId,
+      department_id: Number(data.department),
+      job_name: data.title.trim(),
+      post_date: data.postedDate,
+      deadline: data.deadline,
+      employment_type: data.employmentType,
+      experience_level: data.experienceLevel === "Entry Level" ? "entry-level" : data.experienceLevel === "Mid Level" ? "mid-level" : data.experienceLevel === "Senior Level" ? "senior-level" : "executive",
+      minimum_salary: data.salaryMin ? Number(data.salaryMin) : null,
+      maximum_salary: data.salaryMax ? Number(data.salaryMax) : null,
+      about_role: data.description.trim(),
+      responsibilities: data.responsibilities.trim(),
+      required_qualifications: data.qualifications.trim(),
+      tech_stack: data.requiredTechStack.join(", "),
+      currency: data.currency,
+      benefits: data.benefits.join(", "),
+    });
+    const updatedJob = mapJobPost(updatedPost);
+    updateJob({
+      ...jobToEdit,
+      ...updatedJob,
+      location: jobToEdit.location,
+      contact: jobToEdit.contact,
+      postedBy: jobToEdit.postedBy,
+      isSaved: jobToEdit.isSaved,
+    });
+    setJobToEdit(null);
+  };
 
   const handleDelete = (job: Job) => {
     setJobToDelete(job);
@@ -58,6 +149,19 @@ export default function ManageJob() {
 
   return (
     <main>
+      {jobToEdit && (
+        <div className="fixed inset-0 z-[100] overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div className="mx-auto my-6 max-w-4xl rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
+            <CreateJobForm
+              initialData={toEditFormData(jobToEdit)}
+              submitLabel="Save Changes"
+              onCancel={() => setJobToEdit(null)}
+              onSubmitSuccess={handleEdit}
+              readOnlyCompanyFields
+            />
+          </div>
+        </div>
+      )}
       {jobToDelete && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
@@ -172,7 +276,7 @@ export default function ManageJob() {
             filter === "All"
               ? employerJobs.length
               : employerJobs.filter(
-                  (job) => getStatus(job) === filter.toLowerCase(),
+                  (job) => statusForJob(job) === filter.toLowerCase(),
                 ).length;
 
           return (
@@ -210,7 +314,7 @@ export default function ManageJob() {
       ) : (
         <div className="mt-6 space-y-4">
           {filteredJobs.map((job) => {
-            const status = getStatus(job);
+            const status = statusForJob(job);
             return (
               <article
                 key={job.id}
@@ -259,6 +363,13 @@ export default function ManageJob() {
                     )}
                   </div>
                   <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setJobToEdit(job)}
+                      className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                    >
+                      <Pencil className="h-4 w-4" /> Edit
+                    </button>
                     {status === "approved" && (
                       <a
                         href="/"

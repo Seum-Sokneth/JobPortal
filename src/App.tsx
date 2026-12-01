@@ -23,9 +23,11 @@ import ManageJob from "./pages/employer/ManageJob";
 import { EmployerProfile } from "./pages/employer/EmployerProfile";
 import { CompanyGrid, CompanyProfile } from "./pages/CompanyGrid";
 import { AdminDashboard } from "./pages/admin/AdminDashboard";
-import SeekerProfile from "./pages/SeekerProfile";
+import SeekerProfile from "./pages/seeker/SeekerProfile";
 import ReviewResume from "./pages/employer/ReviewResume";
-import SavedJobs from "./pages/SavedJobs";
+import SavedJobs from "./pages/seeker/SavedJobs";
+import { getCompanies } from "./service/companyService";
+import { createJobPost, getJobDepartments } from "./service/jobPostService";
 
 function RoutePlaceholder({ title }: { title: string }) {
   return (
@@ -41,20 +43,16 @@ function JobDetailRoute() {
   const navigate = useNavigate();
   const job = (location.state as { job?: Job } | null)?.job;
 
-  if (!job) {
-    return (
-      <RoutePlaceholder title="Job details are unavailable. Open a job from the listings." />
-    );
-  }
-
   return <JobDetailView job={job} onBack={() => navigate(-1)} />;
 }
 
 function DashboardIndex() {
   const { user } = useAuth();
-  return user?.role === "admin"
-    ? <AdminDashboard />
-    : <Navigate to="/dashboard/create-job" replace />;
+  return user?.role === "admin" ? (
+    <AdminDashboard />
+  ) : (
+    <Navigate to="/dashboard/create-job" replace />
+  );
 }
 
 function RequireRole({
@@ -82,7 +80,7 @@ function CreateJobRoute() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (data: JobFormData) => {
+  const handleSubmit = async (data: JobFormData) => {
     const parseLines = (value: string) =>
       value
         .split(/\r?\n/)
@@ -102,13 +100,54 @@ function CreateJobRoute() {
       GBP: "£",
     };
 
+    if (!user) throw new Error("Please sign in before creating a job post.");
+    const [companies, departments] = await Promise.all([
+      getCompanies(),
+      getJobDepartments(),
+    ]);
+    const company = companies.find(
+      (item) => Number(item.employer_id) === Number(user.id),
+    );
+    if (!company)
+      throw new Error("Create your company profile before posting a job.");
+    const department = departments.find(
+      (item) => item.id === Number(data.department),
+    );
+    if (!department) throw new Error("Select a valid job department.");
+
+    const experienceLevelMap: Record<JobFormData["experienceLevel"], string> = {
+      "Entry Level": "entry-level",
+      "Mid Level": "mid-level",
+      "Senior Level": "senior-level",
+      "Lead / Executive": "executive",
+    };
+    const createdPost = await createJobPost({
+      company_id: company.id,
+      department_id: department.id,
+      job_name: data.title.trim(),
+      post_date: data.postedDate,
+      deadline: data.deadline,
+      employment_type: data.employmentType,
+      experience_level: experienceLevelMap[data.experienceLevel],
+      minimum_salary: data.salaryMin ? Number(data.salaryMin) : null,
+      maximum_salary: data.salaryMax ? Number(data.salaryMax) : null,
+      about_role: data.description.trim(),
+      responsibilities: data.responsibilities.trim(),
+      required_qualifications: data.qualifications.trim(),
+      tech_stack: data.requiredTechStack.join(", "),
+      currency: data.currency,
+      benefits: data.benefits.join(", "),
+    });
+
     addJob({
-      id: `job-${Date.now()}`,
+      id: String(createdPost.id),
       title: data.title,
-      company: user?.name ?? "Demo Employer",
-      location: data.location,
+      company: company.name,
+      companyId: company.id,
+      departmentId: department.id,
+      location: data.location || company.location || "Location not provided",
       type: typeMap[data.employmentType],
-      category: data.department,
+      category: department.name,
       salary: {
         min: Number(data.salaryMin) || 0,
         max: Number(data.salaryMax) || 0,
@@ -123,12 +162,14 @@ function CreateJobRoute() {
       isFeatured: false,
       isSaved: false,
       status: "pending",
-      postedBy: user?.email ?? "employer@demo.com",
+      experienceLevel: data.experienceLevel,
+      postedBy: user.email,
       description: data.description,
       responsibilities: parseLines(data.responsibilities),
       qualifications: parseLines(data.qualifications),
       requirements: parseLines(data.qualifications),
-      contact: data.contact.trim(),
+      contact: data.contact.trim() || company.contact,
+      benefits: data.benefits,
     });
     navigate("/dashboard");
   };

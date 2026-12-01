@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Building2,
   MapPin,
@@ -8,52 +8,88 @@ import {
   Users,
   Globe,
   Bookmark,
-  Share2,
   ArrowLeft,
   CheckCircle2,
   Send,
+  Mail,
+  Phone,
 } from "lucide-react";
 import type { Job } from "../types/job";
-import { ApplyJobModal } from "../components/ApplyJobModal";
-import type { ApplyFormData } from "../components/ApplyJobModal";
-import { useLocation, useNavigate } from "react-router-dom";
+import { ApplyJobModal } from "./seeker/ApplyJobModal";
+import type { ApplyFormData } from "./seeker/ApplyJobModal";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/Authcontext";
 import { formatJobDate } from "../utils/jobDate";
-import { useApplications } from "../context/ApplicationContext";
 import { useJobs } from "../context/JobContext";
+import { getJobPost } from "../service/jobPostService";
+import { submitJobApplication } from "../service/applicationService";
+import { mapJobPost } from "../utils/jobPostMapper";
 
 interface JobDetailViewProps {
   job?: Job;
   onBack?: () => void;
 }
 
-// Sample Fallback Data
-const MOCK_JOB: Job = {
-  id: "job-1",
-  title: "Senior React & TypeScript Developer",
-  company: "TechCorp Global",
-  logoUrl: "",
-  location: "Phnom Penh, Cambodia (Hybrid)",
-  type: "Full-Time",
-  category: "Software Engineering",
-  salary: { min: 60000, max: 90000, currency: "$", period: "year" },
-  postedAt: "2 days ago",
-  tags: ["React", "TypeScript", "Tailwind CSS", "REST API", "Spring Boot"],
-  isFeatured: true,
-  isSaved: false,
-};
-
 export const JobDetailView: React.FC<JobDetailViewProps> = ({
-  job = MOCK_JOB,
+  job: initialJob,
   onBack,
 }) => {
   const [isApplyModalOpen, setIsApplyModalOpen] = useState<boolean>(false);
+  const [fetchedJob, setFetchedJob] = useState<Job>();
+  const [isLoading, setIsLoading] = useState(!initialJob);
+  const [loadError, setLoadError] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
+  const { jobId } = useParams<{ jobId: string }>();
   const { isAuthenticated, user } = useAuth();
-  const { addApplication } = useApplications();
   const { jobs, toggleSaved } = useJobs();
-  const isSaved = jobs.find((listedJob) => listedJob.id === job.id)?.isSaved ?? false;
+  const job = initialJob ?? fetchedJob;
+  const isSaved =
+    jobs.find((listedJob) => listedJob.id === job?.id)?.isSaved ?? false;
+
+  useEffect(() => {
+    if (initialJob || !jobId) {
+      setIsLoading(false);
+      return;
+    }
+
+    let active = true;
+    setIsLoading(true);
+    setFetchedJob(undefined);
+    setLoadError("");
+    getJobPost(jobId)
+      .then((post) => {
+        if (active) setFetchedJob(mapJobPost(post));
+      })
+      .catch(() => {
+        if (active) setLoadError("Could not load this job post.");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialJob, jobId]);
+
+  if (isLoading) {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-12 text-slate-600">
+        Loading job details…
+      </main>
+    );
+  }
+  if (!job) {
+    return (
+      <main
+        role="alert"
+        className="mx-auto max-w-7xl px-4 py-12 text-slate-600"
+      >
+        {loadError || "Job post not found."}
+      </main>
+    );
+  }
 
   const handleApplyClick = () => {
     if (!isAuthenticated) {
@@ -74,22 +110,7 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
       throw new Error("Please upload your resume before applying.");
     }
 
-    await addApplication({
-      id: `application-${crypto.randomUUID()}`,
-      jobId: job.id,
-      jobTitle: job.title,
-      companyName: job.company,
-      employerEmail: job.postedBy ?? "",
-      applicantId: user.id,
-      fullName: data.fullName.trim(),
-      email: data.email.trim(),
-      phone: data.phone.trim(),
-      coverLetter: data.coverLetter.trim(),
-      resume: data.resume,
-      requiredQualifications: job.qualifications ?? job.requirements ?? [],
-      requiredTechStack: job.techStack ?? job.tags,
-      appliedAt: new Date().toISOString(),
-    });
+    await submitJobApplication(user.id, job.id, data);
   };
 
   return (
@@ -194,8 +215,9 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
                     Offered Salary
                   </p>
                   <p className="text-xs sm:text-sm font-semibold text-slate-800">
-                    ${(job.salary.min / 1000).toFixed(0)}k - $
-                    {(job.salary.max / 1000).toFixed(0)}k / year
+                    {job.salary.min || job.salary.max
+                      ? `${job.salary.currency}${job.salary.min.toLocaleString()} - ${job.salary.currency}${job.salary.max.toLocaleString()} / ${job.salary.period}`
+                      : "Not specified"}
                   </p>
                 </div>
               </div>
@@ -209,7 +231,9 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
                     Date Posted
                   </p>
                   <p className="text-xs sm:text-sm font-semibold text-slate-800">
-                    {job.postedDate ? formatJobDate(job.postedDate) : job.postedAt}
+                    {job.postedDate
+                      ? formatJobDate(job.postedDate)
+                      : job.postedAt}
                   </p>
                 </div>
               </div>
@@ -223,7 +247,9 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
                     Application Deadline
                   </p>
                   <p className="text-xs sm:text-sm font-semibold text-slate-800">
-                    {job.deadline ? formatJobDate(job.deadline) : "Not specified"}
+                    {job.deadline
+                      ? formatJobDate(job.deadline)
+                      : "Not specified"}
                   </p>
                 </div>
               </div>
@@ -234,12 +260,8 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
               <h3 className="text-lg font-bold text-slate-900">
                 About the Role
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                We are looking for a skilled Senior React & TypeScript Developer
-                to join our core engineering team. You will be responsible for
-                leading frontend application design, building scalable component
-                architecture, and collaborating closely with backend engineers
-                building REST APIs with Java Spring Boot.
+              <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                {job.description || "No role description provided."}
               </p>
             </div>
 
@@ -248,29 +270,23 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
               <h3 className="text-lg font-bold text-slate-900">
                 Key Responsibilities
               </h3>
-              <ul className="space-y-2 text-sm text-slate-600">
-                <li className="flex items-start space-x-2">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 mt-0.5 flex-shrink-0" />
-                  <span>
-                    Develop modern, type-safe frontend features using React,
-                    TypeScript, and Tailwind CSS.
-                  </span>
-                </li>
-                <li className="flex items-start space-x-2">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 mt-0.5 flex-shrink-0" />
-                  <span>
-                    Integrate frontend views with backend Java Spring Boot REST
-                    endpoints and WebSocket protocols.
-                  </span>
-                </li>
-                <li className="flex items-start space-x-2">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 mt-0.5 flex-shrink-0" />
-                  <span>
-                    Optimize web performance, maintain UI accessibility, and
-                    write unit tests.
-                  </span>
-                </li>
-              </ul>
+              {job.responsibilities?.length ? (
+                <ul className="space-y-2 text-sm text-slate-600">
+                  {job.responsibilities.map((item, index) => (
+                    <li
+                      key={`${index}-${item}`}
+                      className="flex items-start space-x-2"
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-indigo-600 mt-0.5 flex-shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-slate-500">
+                  No responsibilities provided.
+                </p>
+              )}
             </div>
 
             {/* Qualifications */}
@@ -278,29 +294,23 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
               <h3 className="text-lg font-bold text-slate-900">
                 Required Qualifications
               </h3>
-              <ul className="space-y-2 text-sm text-slate-600">
-                <li className="flex items-start space-x-2">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 mt-0.5 flex-shrink-0" />
-                  <span>
-                    3+ years of professional web application development
-                    experience with React.
-                  </span>
-                </li>
-                <li className="flex items-start space-x-2">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 mt-0.5 flex-shrink-0" />
-                  <span>
-                    Strong expertise in TypeScript, React Hooks, and state
-                    management frameworks.
-                  </span>
-                </li>
-                <li className="flex items-start space-x-2">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 mt-0.5 flex-shrink-0" />
-                  <span>
-                    Familiarity with Git, modern CI/CD pipelines, and Agile
-                    environments.
-                  </span>
-                </li>
-              </ul>
+              {job.qualifications?.length ? (
+                <ul className="space-y-2 text-sm text-slate-600">
+                  {job.qualifications.map((item, index) => (
+                    <li
+                      key={`${index}-${item}`}
+                      className="flex items-start space-x-2"
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-indigo-600 mt-0.5 flex-shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-slate-500">
+                  No qualifications provided.
+                </p>
+              )}
             </div>
 
             {/* Tech Stack Tags */}
@@ -319,6 +329,23 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
                 ))}
               </div>
             </div>
+            {job.benefits && job.benefits.length > 0 && (
+              <div className="pt-4 border-t border-slate-100">
+                <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Benefits
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {job.benefits.map((benefit) => (
+                    <span
+                      key={benefit}
+                      className="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700"
+                    >
+                      {benefit}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Column: Company & Sidebar Info */}
@@ -330,67 +357,94 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
               </h3>
 
               <div className="flex items-center space-x-3">
-                <div className="h-12 w-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 font-bold">
-                  {job.company.charAt(0)}
+                <div className="h-12 w-12 overflow-hidden rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 font-bold">
+                  {job.logoUrl ? (
+                    <img
+                      src={job.logoUrl}
+                      alt={`${job.company} logo`}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    job.company.charAt(0)
+                  )}
                 </div>
                 <div>
                   <h4 className="text-base font-bold text-slate-900">
                     {job.company}
                   </h4>
-                  <p className="text-xs text-slate-500">
-                    Software & IT Services
-                  </p>
+                  <p className="text-xs text-slate-500">{job.category}</p>
                 </div>
               </div>
 
               <div className="space-y-3 pt-2 text-xs sm:text-sm text-slate-600">
-                <div className="flex items-center justify-between">
+                {job.companySize && (
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center space-x-2 text-slate-500">
+                      <Users className="h-4 w-4" />
+                      <span>Company Size</span>
+                    </span>
+                    <span className="font-semibold text-slate-800">
+                      {job.companySize.toLocaleString()} employees
+                    </span>
+                  </div>
+                )}
+                {job.companyWebsite && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex items-center space-x-2 text-slate-500">
+                      <Globe className="h-4 w-4" />
+                      <span>Website</span>
+                    </span>
+                    <a
+                      href={
+                        job.companyWebsite.startsWith("http")
+                          ? job.companyWebsite
+                          : `https://${job.companyWebsite}`
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      className="break-all text-right font-semibold text-indigo-600 hover:underline"
+                    >
+                      {job.companyWebsite}
+                    </a>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-3">
                   <span className="flex items-center space-x-2 text-slate-500">
-                    <Users className="h-4 w-4" />
-                    <span>Company Size</span>
+                    {job.contact?.includes("@") ? (
+                      <Mail className="h-4 w-4" />
+                    ) : (
+                      <Phone className="h-4 w-4" />
+                    )}
+                    <span>Contact</span>
                   </span>
-                  <span className="font-semibold text-slate-800">
-                    50 - 200 employees
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center space-x-2 text-slate-500">
-                    <Globe className="h-4 w-4" />
-                    <span>Website</span>
-                  </span>
-                  <a
-                    href="https://techcorp.example.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-indigo-600 hover:underline"
-                  >
-                    techcorp.com
-                  </a>
+                  {job.contact ? (
+                    job.contact.includes("@") ? (
+                      <a
+                        href={`mailto:${job.contact}`}
+                        className="break-all text-right font-semibold text-indigo-600 hover:underline"
+                      >
+                        {job.contact}
+                      </a>
+                    ) : (
+                      <span className="break-all text-right font-semibold text-slate-800">
+                        {job.contact}
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-slate-400">Not provided</span>
+                  )}
                 </div>
               </div>
 
-              <button className="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors">
-                View Company Profile
-              </button>
-            </div>
-
-            {/* Quick Share Card */}
-            <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 p-6 rounded-2xl text-white shadow-md space-y-3">
-              <h4 className="text-base font-bold">
-                Know someone perfect for this role?
-              </h4>
-              <p className="text-xs text-indigo-100 leading-relaxed">
-                Share this job opportunity with your network or colleague.
-              </p>
-              <button
-                onClick={() =>
-                  navigator.clipboard.writeText(window.location.href)
-                }
-                className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center space-x-2"
-              >
-                <Share2 className="h-4 w-4" />
-                <span>Copy Job Link</span>
-              </button>
+              {job.companyId && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/companies/${job.companyId}`)}
+                  className="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors"
+                >
+                  View Company Profile
+                </button>
+              )}
             </div>
           </div>
         </div>

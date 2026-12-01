@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
-import { useJobs } from "../../context/JobContext";
 import type { Job } from "../../types/job";
 import { formatJobDate } from "../../utils/jobDate";
+import { approveJobPost, getPendingJobPosts, rejectJobPost } from "../../service/jobPostService";
+import { mapJobPost } from "../../utils/jobPostMapper";
 
 function formatSalary(job: Job) {
   const { min, max, currency, period } = job.salary;
@@ -16,10 +18,48 @@ function formatSalary(job: Job) {
 }
 
 export default function AdminJobReview() {
-  const { jobs, setJobStatus } = useJobs();
-  const reviewJobs = jobs.filter(
-    (job) => job.status === "pending" || job.status === "rejected",
-  );
+  const [reviewJobs, setReviewJobs] = useState<Job[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getPendingJobPosts()
+      .then((posts) => { if (active) setReviewJobs(posts.map(mapJobPost)); })
+      .catch(() => { if (active) setError("Could not load pending job posts."); })
+      .finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const handleApprove = async (jobId: string) => {
+    setApprovingId(jobId);
+    setError("");
+    try {
+      await approveJobPost(jobId);
+      setReviewJobs((current) => current.map((job) =>
+        job.id === jobId ? { ...job, status: "rejected" } : job,
+      ));
+    } catch {
+      setError("Could not approve this job post. Please try again.");
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const handleReject = async (jobId: string) => {
+    setRejectingId(jobId);
+    setError("");
+    try {
+      await rejectJobPost(jobId);
+      setReviewJobs((current) => current.filter((job) => job.id !== jobId));
+    } catch {
+      setError("Could not reject this job post. Please try again.");
+    } finally {
+      setRejectingId(null);
+    }
+  };
 
   return (
     <main>
@@ -28,7 +68,11 @@ export default function AdminJobReview() {
         Approve employer job posts to make them visible to job seekers.
       </p>
 
-      {reviewJobs.length === 0 ? (
+      {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+      {isLoading ? (
+        <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-slate-600">Loading pending job posts…</p>
+      ) : reviewJobs.length === 0 ? (
         <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-slate-600">
           There are no job posts waiting for review.
         </p>
@@ -163,24 +207,24 @@ export default function AdminJobReview() {
                     {job.status === "rejected" ? "Rejected" : "Pending review"}
                   </span>
                 </div>
-                <div className="flex shrink-0 gap-2">
+                {job.status !== "rejected" && <div className="flex shrink-0 gap-2">
                   <button
                     type="button"
-                    onClick={() => setJobStatus(job.id, "approved")}
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                    onClick={() => void handleApprove(job.id)}
+                    disabled={approvingId !== null || rejectingId !== null}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
                   >
-                    <Check className="h-4 w-4" /> Approve
+                    <Check className="h-4 w-4" /> {approvingId === job.id ? "Approving…" : "Approve"}
                   </button>
-                  {job.status !== "rejected" && (
-                    <button
-                      type="button"
-                      onClick={() => setJobStatus(job.id, "rejected")}
-                      className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
-                    >
-                      <X className="h-4 w-4" /> Reject
-                    </button>
-                  )}
-                </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleReject(job.id)}
+                    disabled={approvingId !== null || rejectingId !== null}
+                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    <X className="h-4 w-4" /> {rejectingId === job.id ? "Rejecting…" : "Reject"}
+                  </button>
+                </div>}
               </div>
             </article>
           ))}
