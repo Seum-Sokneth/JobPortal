@@ -102,7 +102,8 @@ export const AdminDashboard = () => {
           const remainingUsers = current.users.data.filter((item) => item.id !== user.id);
           return {
             ...current,
-            totals: { ...current.totals, users: Math.max(0, current.totals.users - 1) },
+            // User deletion is a soft delete, so the all-records total stays the same.
+            totals: current.totals,
             users: {
               ...current.users,
               data: remainingUsers,

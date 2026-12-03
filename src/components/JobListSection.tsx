@@ -71,7 +71,7 @@ export const JobListSection: React.FC<JobListSectionProps> = ({
   });
 
   return (
-    <section id="job-listings" className="py-16 bg-slate-50/50">
+    <section id="job-listings" className="scroll-mt-20 py-16 bg-slate-50/50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
         {/* Header & Filter Tabs */}

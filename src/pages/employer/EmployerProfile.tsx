@@ -91,6 +91,7 @@ export const EmployerProfile: React.FC = () => {
       setLogoPreview(saved.logo_url || saved.logo_company);
       setLogoFile(null);
       setIsEditing(false);
+      window.dispatchEvent(new Event("company-profile-updated"));
     } catch (error) {
       const validationErrors = axios.isAxiosError(error)
         ? error.response?.data?.errors as Record<string, string[]> | undefined

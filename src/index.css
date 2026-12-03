@@ -9,3 +9,18 @@
 .animate-infinite-scroll {
   animation: infinite-scroll 25s linear infinite;
 }
+
+@keyframes hero-illustration-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.hero-illustration-motion {
+  animation: hero-illustration-float 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-illustration-motion {
+    animation: none;
+  }
+}

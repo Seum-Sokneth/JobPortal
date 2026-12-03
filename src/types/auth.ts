@@ -15,6 +15,7 @@ export interface User {
     name: string;
     email: string;
     role: UserRole;
+    profile_image_url?: string | null;
 }
 
 export interface EmployerProfile {
@@ -29,6 +30,7 @@ export interface SeekerProfile {
     fullname: string;
     email: string;
     phone: string;
+    profile_image_url?: string | null;
 }
 
 export interface AuthResponse {

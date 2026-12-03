@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { FaTelegramPlane } from "react-icons/fa";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -35,7 +36,7 @@ const toCompanyView = (company: ApiCompany): Company => ({
   contactTelegram: company.contact_telegram || '',
   description: company.description || '',
   website: company.website || undefined,
-  isHiring: company.status === 'approved',
+  isHiring: Number(company.active_job_posts_count) > 0,
 });
 
 export const CompanyGrid: React.FC = () => {
@@ -59,7 +60,7 @@ export const CompanyGrid: React.FC = () => {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="mx-auto min-h-[calc(100vh-4rem)] max-w-7xl px-4 py-8">
       {/* Header & Search Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
@@ -269,7 +270,7 @@ export const CompanyProfile: React.FC = () => {
               rel="noreferrer"
               className="flex items-center gap-2 text-blue-600 hover:underline"
             >
-              <span aria-hidden="true">✈</span>
+              <span aria-hidden="true"><FaTelegramPlane /></span>
               {company.contactTelegram}
             </a>
           )}

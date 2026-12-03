@@ -144,6 +144,7 @@ export default function App() {
           ...response.data,
           role: response.data.role === 'seeker' ? 'jobseeker' : response.data.role,
           phone: response.seeker_profile?.phone ?? null,
+          profile_image_url: response.seeker_profile?.profile_image_url ?? response.data.profile_image_url ?? null,
         };
         login(response.token, authenticatedUser);
         const destination = authenticatedUser.role === 'jobseeker' ? '/profile' : '/dashboard';
@@ -160,23 +161,53 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 sm:p-6 lg:p-8">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/60 p-6 sm:p-8 border border-slate-100">
+    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-slate-50 px-4 py-5 sm:px-6">
+      <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-5 shadow-xl shadow-slate-200/60 sm:p-6">
         
         {/* Centered Logo Header */}
-        <div className="flex flex-col items-center text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-200 mb-3">
+        <div className="mb-5 flex flex-col items-center text-center">
+          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl text-white">
             {/* Briefcase Icon Logo */}
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-black text-2xl">J</span>
+            
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">JobPortal</h1>
-          <p className="text-xs text-slate-500 mt-1">Connecting talent with opportunity</p>
+          <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">JobPortal</h1>
+
         </div>
+         <div className="my-4 flex items-center gap-3 text-xs text-slate-400">
+          <span className="h-px flex-1 bg-slate-200" />
+          <span>OR CONTINUE WITH GOOGLE</span>
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+        <div className="mb-2 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+          {(['seeker', 'employer'] as const).map((role) => (
+            <button
+              key={role}
+              type="button"
+              onClick={() => setGoogleRole(role)}
+              className={`rounded-md py-1.5 text-sm font-medium transition-all ${googleRole === role ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {role === 'seeker' ? 'Job Seeker' : 'Company'}
+            </button>
+          ))}
+        </div>
+        {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+          <div className="flex min-h-9 justify-center" ref={googleButtonRef} />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAuthError('Google sign-in is not configured yet. Add VITE_GOOGLE_CLIENT_ID to the frontend .env file.')}
+            className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+          >
+            <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
+              <path fill="#4285F4" d="M43.611 20.083H42V20H24v8h11.303A12 12 0 1 1 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657A19.93 19.93 0 0 0 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917Z" />
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+        )}
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
           {authError && (
             <p role="alert" className="text-sm text-red-600">{authError}</p>
           )}
@@ -190,8 +221,8 @@ export default function App() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@company.com"
-                className={`w-full px-4 py-3 text-sm text-slate-900 bg-slate-50 rounded-xl border ${
+                placeholder="Enter your email"
+                className={`w-full px-3 py-2.5 text-sm text-slate-900 bg-slate-50 rounded-xl border ${
                   errors.email ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 focus:ring-indigo-600 focus:border-indigo-600'
                 } focus:outline-none focus:ring-2 focus:bg-white transition-all duration-200`}
               />
@@ -207,17 +238,14 @@ export default function App() {
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                 Password
               </label>
-              <a href="#" className="text-xs font-medium text-indigo-600 hover:text-indigo-700 hover:underline">
-                Forgot password?
-              </a>
             </div>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className={`w-full pl-4 pr-11 py-3 text-sm text-slate-900 bg-slate-50 rounded-xl border ${
+                placeholder="Enter your password"
+                className={`w-full pl-4 pr-11 py-2.5 text-sm text-slate-900 bg-slate-50 rounded-xl border ${
                   errors.password ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 focus:ring-indigo-600 focus:border-indigo-600'
                 } focus:outline-none focus:ring-2 focus:bg-white transition-all duration-200`}
               />
@@ -261,52 +289,22 @@ export default function App() {
           {/* Submit Button */}
           <button
             type="submit"
-            className="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-xl shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 active:scale-[0.99]"
+            disabled={loading}
+            className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-medium text-white shadow-lg shadow-indigo-200 transition-all duration-200 hover:bg-indigo-700 hover:shadow-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? 'Logging in...' : 'Log In'}
           </button>
         </form>
 
-        <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
-          <span className="h-px flex-1 bg-slate-200" />
-          <span>OR CONTINUE WITH GOOGLE</span>
-          <span className="h-px flex-1 bg-slate-200" />
-        </div>
-        <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
-          {(['seeker', 'employer'] as const).map((role) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => setGoogleRole(role)}
-              className={`rounded-md py-2 text-sm font-medium transition-all ${googleRole === role ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              {role === 'seeker' ? 'Job Seeker' : 'Employer'}
-            </button>
-          ))}
-        </div>
-        {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
-          <div className="flex min-h-10 justify-center" ref={googleButtonRef} />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setAuthError('Google sign-in is not configured yet. Add VITE_GOOGLE_CLIENT_ID to the frontend .env file.')}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-          >
-            <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
-              <path fill="#4285F4" d="M43.611 20.083H42V20H24v8h11.303A12 12 0 1 1 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657A19.93 19.93 0 0 0 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917Z" />
-            </svg>
-            <span>Continue with Google</span>
-          </button>
-        )}
-
+    
         {/* Footer */}
-        <div className="mt-8 text-center text-xs text-slate-500">
+        <div className="mt-5 text-center text-xs text-slate-500">
           Don't have an account?{' '}
           <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline">
             Sign up
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

@@ -43,51 +43,44 @@ export const TrustedCompanies: React.FC<TrustedCompaniesProps> = ({
   }, [suppliedCompanies]);
 
   const companies = suppliedCompanies ?? apiCompanies;
-
-  // Duplicate array to enable seamless infinite loop animation
-  const duplicatedCompanies = [...companies, ...companies];
-
-  if (companies.length === 0) return null;
+  const scrollingCompanies = [...companies, ...companies];
 
   return (
-    <section className="py-12 bg-white border-y border-slate-100 overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-8">
-        <p className="text-xs sm:text-sm font-semibold uppercase tracking-wider">
+    <section id="trusted-companies" className="scroll-mt-20 overflow-hidden border-y border-slate-100 bg-white py-12">
+      <div className="mx-auto mb-8 max-w-7xl px-4 text-center sm:px-6 lg:px-8">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-900 sm:text-base">
           {title}
-        </p>
+        </h2>
       </div>
 
-      {/* Marquee Animation Container */}
-      <div className="relative w-full overflow-hidden flex items-center">
-        {/* Left Fade Gradient */}
-        <div className="absolute left-0 top-0 bottom-0 w-20 sm:w-32 bg-gradient-to-r from-white to-transparent z-10 pointer-events-none" />
-
-        {/* Scrolling Track */}
-        <div className="flex w-max animate-infinite-scroll">
-          {duplicatedCompanies.map((company, idx) => (
-            <div
-              key={`${company.id}-${idx}`}
-              className="flex min-w-36 items-center justify-center px-8 py-2 sm:min-w-44 sm:px-12"
-            >
-              {company.logoUrl ? (
-                <img
-                  src={company.logoUrl}
-                  alt={company.name}
-                  loading="lazy"
-                  className="h-10 max-w-40 object-contain sm:h-12 sm:max-w-48"
-                />
-              ) : (
-                <span className="text-xl sm:text-2xl font-bold tracking-tight">
+      {companies.length > 0 ? (
+        <div className="relative flex w-full items-center overflow-hidden">
+          <div className="pointer-events-none absolute bottom-0 left-0 top-0 z-10 w-12 bg-gradient-to-r from-white to-transparent sm:w-24" />
+          <div className="flex w-max animate-infinite-scroll">
+            {scrollingCompanies.map((company, index) => (
+              <div
+                key={`${company.id}-${index}`}
+                className="flex min-w-36 items-center justify-center gap-3 px-6 py-2 sm:min-w-44 sm:px-10"
+              >
+                {company.logoUrl && (
+                  <img
+                    src={company.logoUrl}
+                    alt={`${company.name} logo`}
+                    loading="lazy"
+                    className="h-10 w-12 shrink-0 object-contain sm:h-12 sm:w-14"
+                  />
+                )}
+                <span className="whitespace-nowrap text-base font-bold tracking-tight text-slate-600 sm:text-lg">
                   {company.name}
                 </span>
-              )}
-            </div>
-          ))}
+              </div>
+            ))}
+          </div>
+          <div className="pointer-events-none absolute bottom-0 right-0 top-0 z-10 w-12 bg-gradient-to-l from-white to-transparent sm:w-24" />
         </div>
-
-        {/* Right Fade Gradient */}
-        <div className="absolute right-0 top-0 bottom-0 w-20 sm:w-32 bg-gradient-to-l from-white to-transparent z-10 pointer-events-none" />
-      </div>
+      ) : (
+        <p className="px-4 text-center text-sm text-slate-500">Company logos and names will appear here.</p>
+      )}
     </section>
   );
 };

@@ -11,6 +11,7 @@ export interface Company {
     contact: string;
     contact_telegram: string | null;
     status: string;
+    active_job_posts_count?: number;
     website: string;
     description: string | null;
     created_at?: string;

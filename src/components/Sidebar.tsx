@@ -10,10 +10,11 @@ import {
   LayoutDashboard,
   ShieldCheck,
   ClipboardList,
+  Settings as SettingsIcon,
 } from 'lucide-react';
 
 // Define navigation tab types
-export type NavTab = 'create-job' | 'view-applications' | 'manage-jobs' | 'edit-profile' | 'admin-dashboard' | 'review-jobs';
+export type NavTab = 'create-job' | 'view-applications' | 'manage-jobs' | 'edit-profile' | 'admin-dashboard' | 'review-jobs' | 'site-settings';
 
 interface NavItem {
   id: NavTab;
@@ -37,6 +38,7 @@ const navItems: NavItem[] = [
 const adminNavItems: NavItem[] = [
   { id: 'admin-dashboard', label: 'Admin Dashboard', icon: LayoutDashboard },
   { id: 'review-jobs', label: 'Review Job Posts', icon: ShieldCheck },
+  { id: 'site-settings', label: 'Settings', icon: SettingsIcon },
 ];
 
 const navPaths: Record<NavTab, string> = {
@@ -46,6 +48,7 @@ const navPaths: Record<NavTab, string> = {
   'edit-profile': '/dashboard/edit-profile',
   'admin-dashboard': '/dashboard/admin',
   'review-jobs': '/dashboard/review-jobs',
+  'site-settings': '/dashboard/settings',
 };
 
 const pathTabs: Record<string, NavTab> = {
@@ -56,6 +59,7 @@ const pathTabs: Record<string, NavTab> = {
   '/dashboard/edit-profile': 'edit-profile',
   '/dashboard/admin': 'admin-dashboard',
   '/dashboard/review-jobs': 'review-jobs',
+  '/dashboard/settings': 'site-settings',
 };
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -112,7 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-150 ease-in-out ${
                   isActive
                     ? 'text-[#6B21A8] bg-purple-50/70 shadow-sm font-semibold'
-                    : 'text-gray-600 hover:text-[#6B21A8] hover:bg-purple-50/40'
+                    : 'text-gray-600 hover:text-[#653cb2]'
                 }`}
               >
                 <Icon 

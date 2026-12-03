@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import Home from "./pages/Home";
 import { Navbar } from "./components/Navbar";
+import Footer from "./components/Footer";
 import JobDetailView from "./pages/JobDetailView";
 import Dashboard from "./pages/Dashboard";
 import CreateJobForm from "./pages/employer/CreateJobForm";
@@ -26,6 +27,9 @@ import { AdminDashboard } from "./pages/admin/AdminDashboard";
 import SeekerProfile from "./pages/seeker/SeekerProfile";
 import ReviewResume from "./pages/employer/ReviewResume";
 import SavedJobs from "./pages/seeker/SavedJobs";
+import AboutUs from "./pages/AboutUs";
+import ContactUs from "./pages/ContactUs";
+import Setting from "./pages/Setting";
 import { getCompanies } from "./service/companyService";
 import { createJobPost, getJobDepartments } from "./service/jobPostService";
 
@@ -36,6 +40,16 @@ function RoutePlaceholder({ title }: { title: string }) {
       <p className="mt-2 text-slate-600">This page is ready for its content.</p>
     </main>
   );
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
 }
 
 function JobDetailRoute() {
@@ -52,6 +66,36 @@ function DashboardIndex() {
     <AdminDashboard />
   ) : (
     <Navigate to="/dashboard/create-job" replace />
+  );
+}
+
+function AccountProfile() {
+  const { user } = useAuth();
+
+  if (!user) return null;
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
+      <h1 className="text-3xl font-bold text-slate-900">My Profile</h1>
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <dl className="space-y-4">
+          <div>
+            <dt className="text-sm font-medium text-slate-500">Name</dt>
+            <dd className="mt-1 text-base text-slate-900">{user.name}</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-500">Email</dt>
+            <dd className="mt-1 text-base text-slate-900">{user.email}</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-500">Account type</dt>
+            <dd className="mt-1 text-base capitalize text-slate-900">
+              {user.role === "jobseeker" ? "Job seeker" : user.role}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </main>
   );
 }
 
@@ -180,6 +224,7 @@ function CreateJobRoute() {
 function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Navbar />
       <Routes>
         <Route path="/" element={<Home />} />
@@ -218,6 +263,14 @@ function App() {
             }
           />
           <Route
+            path="settings"
+            element={
+              <RequireRole roles={["admin"]}>
+                <Setting />
+              </RequireRole>
+            }
+          />
+          <Route
             path="applications"
             element={<RoutePlaceholder title="View Applications" />}
           />
@@ -249,6 +302,8 @@ function App() {
         <Route path="/jobs" element={<RoutePlaceholder title="Find Jobs" />} />
         <Route path="/companies" element={<CompanyGrid />} />
         <Route path="/companies/:companyId" element={<CompanyProfile />} />
+        <Route path="/about-us" element={<AboutUs />} />
+        <Route path="/contact" element={<ContactUs />} />
         <Route
           path="/salaries"
           element={<RoutePlaceholder title="Salaries" />}
@@ -281,10 +336,19 @@ function App() {
           path="/settings"
           element={<RoutePlaceholder title="Account Settings" />}
         />
+        <Route
+          path="/account"
+          element={
+            <RequireRole roles={["admin"]}>
+              <AccountProfile />
+            </RequireRole>
+          }
+        />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <Footer />
     </BrowserRouter>
   );
 }

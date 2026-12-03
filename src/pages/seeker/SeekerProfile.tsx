@@ -130,14 +130,14 @@ export default function SeekerProfile() {
             Edit your account information and profile photo.
           </p>
         </div>
-        <button
+        {/* <button
           type="button"
           onClick={handleLogout}
           className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 sm:self-auto"
         >
           <LogOut className="h-4 w-4" />
           Sign Out
-        </button>
+        </button> */}
       </header>
 
       <section

@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
-  Briefcase, 
   Bell, 
   Bookmark, 
   Menu, 
   X, 
-  PlusCircle,
   UserRound,
+  LogOut,
 } from 'lucide-react';
 import { useAuth } from '../context/Authcontext';
+import { getCompanies } from '../service/companyService';
+import { getSiteSetting, type SiteSetting } from '../service/settingService';
 
 // --- Types ---
 export interface NavItem {
@@ -18,22 +19,88 @@ export interface NavItem {
   badge?: string;
 }
 
-interface NavbarProps {
-  onPostJobClick?: () => void;
-}
-
-
 // --- Navigation Links ---
 const navLinks: NavItem[] = [
      { label: 'Home', href: '/' },
     { label: 'Companies', href: '/companies' },
+    { label: 'About Us', href: '/about-us' },
+    { label: 'Contact Us', href: '/contact' },
 
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
+export const Navbar: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null);
+  const [siteSetting, setSiteSetting] = useState<SiteSetting | null>(null);
+  const profilePath = user?.role === 'jobseeker'
+    ? '/profile'
+    : user?.role === 'employer'
+      ? '/dashboard/edit-profile'
+      : '/account';
+
+  useEffect(() => {
+    let active = true;
+    const loadSiteSetting = async () => {
+      try {
+        const setting = await getSiteSetting();
+        if (active) setSiteSetting(setting);
+      } catch {
+        if (active) setSiteSetting(null);
+      }
+    };
+
+    const handleSiteSettingUpdated = () => {
+      void loadSiteSetting();
+    };
+
+    void loadSiteSetting();
+    window.addEventListener('site-settings-updated', handleSiteSettingUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('site-settings-updated', handleSiteSettingUpdated);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadCompanyLogo = async () => {
+      if (user?.role !== 'employer') {
+        setCompanyLogoUrl(null);
+        return;
+      }
+
+      try {
+        const companies = await getCompanies();
+        if (!active) return;
+        const ownCompany = companies.find(
+          (company) => Number(company.employer_id) === Number(user.id),
+        );
+        setCompanyLogoUrl(ownCompany?.logo_url || ownCompany?.logo_company || null);
+      } catch {
+        if (active) setCompanyLogoUrl(null);
+      }
+    };
+
+    const handleCompanyProfileUpdated = () => {
+      void loadCompanyLogo();
+    };
+
+    void loadCompanyLogo();
+    window.addEventListener('company-profile-updated', handleCompanyProfileUpdated);
+
+    return () => {
+      active = false;
+      window.removeEventListener('company-profile-updated', handleCompanyProfileUpdated);
+    };
+  }, [user?.id, user?.role, location.pathname]);
+
+  const profileImageUrl = user?.role === 'employer'
+    ? companyLogoUrl
+    : user?.profile_image_url;
 
   const handleSignOut = () => {
     logout();
@@ -41,18 +108,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
     navigate('/');
   };
 
+  const handleNavClick = (href: string) => {
+    setIsMobileMenuOpen(false);
+    if (href === '/' && window.location.pathname === '/') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
-    <nav className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
+    <nav className="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative flex h-16 items-center justify-between">
           
           {/* Logo */}
           <div className="flex items-center">
-            <a href="/" className="flex items-center space-x-2 text-indigo-600 font-bold text-xl tracking-tight">
-              <div className="p-2 bg-indigo-50 rounded-lg">
-                <Briefcase className="h-6 w-6 text-indigo-600" />
-              </div>
-              <span>Job<span className="text-slate-900">Portal</span></span>
+            <a href="/" className="flex items-center space-x-2 font-bold text-xl tracking-tight text-slate-900">
+              {siteSetting?.logo_url ? (
+                <img src={siteSetting.logo_url} alt="" className="h-10 w-10 rounded-lg object-contain" />
+              ) : (
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-white">J</span>
+              )}
+              <span>{siteSetting?.title || 'JobPortal'}</span>
             </a>
           </div>
 
@@ -62,6 +138,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
               <Link
                 key={link.label}
                 to={link.href}
+                onClick={() => handleNavClick(link.href)}
                 className="px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50 transition-colors"
               >
                 {link.label}
@@ -79,41 +156,52 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
             {user ? (
               <>
                 {/* Employer CTA or Jobseeker Saved Jobs */}
-                {user.role === 'employer' ? (
+                {user.role === 'jobseeker' ? (
                   <Link
-                    to="/dashboard/create-job"
-                    onClick={onPostJobClick}
-                    className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors shadow-sm"
+                    to="/saved-jobs"
+                    className="p-2 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-full transition-colors relative"
+                    aria-label="Saved Jobs"
                   >
-                    <PlusCircle className="h-4 w-4" />
-                    <span>Post a Job</span>
+                    <Bookmark className="h-5 w-5" />
                   </Link>
-                ) : user.role === 'jobseeker' ? (
-                  <>
-                    <a
-                      href="/saved-jobs"
-                      className="p-2 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-full transition-colors relative"
-                      aria-label="Saved Jobs"
-                    >
-                      <Bookmark className="h-5 w-5" />
-                    </a>
-                    <Link
-                      to="/profile"
-                      className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50 transition-colors"
-                    >
-                      <UserRound className="h-4 w-4" aria-hidden="true" />
-                      Profile
-                    </Link>
-                  </>
                 ) : null}
 
+                <Link
+                  to={profilePath}
+                  aria-label="My Profile"
+                  title="My Profile"
+                  className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-indigo-600"
+                >
+                  {profileImageUrl ? (
+                    <img
+                      src={profileImageUrl}
+                      alt=""
+                      className="h-8 w-8 rounded-full border border-slate-200 object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">
+                      <UserRound className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  )}
+                  <span>Profile</span>
+                </Link>
+
                 {/* Notifications */}
-                <button 
+                {/* <button 
                   aria-label="Notifications"
                   className="p-2 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-full transition-colors relative"
                 >
                   <Bell className="h-5 w-5" />
                   <span className="absolute top-1.5 right-1.5 h-2 w-2 bg-indigo-600 rounded-full ring-2 ring-white" />
+                </button> */}
+
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 border-2"
+                >
+                  {/* <LogOut className="h-4 w-4" aria-hidden="true" /> */}
+                  Sign Out
                 </button>
 
               </>
@@ -124,7 +212,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
                   href="/login"
                   className="px-4 py-2 text-sm font-medium text-slate-700 hover:text-indigo-600 transition-colors"
                 >
-                  Sign In
+                 Login
                 </a>
                 <a
                   href="/register"
@@ -157,7 +245,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
                 key={link.label}
                 to={link.href}
                 className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50"
-                onClick={() => setIsMobileMenuOpen(false)}
+                onClick={() => handleNavClick(link.href)}
               >
                 {link.label}
               </Link>
@@ -177,22 +265,30 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostJobClick }) => {
             {user ? (
               <div className="space-y-3">
                 <div className="flex items-center space-x-3 px-3">
-                  <div className="h-10 w-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
-                    {user.name.charAt(0)}
-                  </div>
+                  {profileImageUrl ? (
+                    <img
+                      src={profileImageUrl}
+                      alt=""
+                      className="h-10 w-10 rounded-full border border-slate-200 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700">
+                      {user.name.charAt(0)}
+                    </div>
+                  )}
                   <div>
                     <p className="text-sm font-semibold text-slate-900">{user.name}</p>
                     <p className="text-xs text-slate-500">{user.email}</p>
                   </div>
                 </div>
-                {user.role === 'jobseeker' ? (
-                  <Link to="/profile" onClick={() => setIsMobileMenuOpen(false)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50">
+                <Link to={profilePath} onClick={() => setIsMobileMenuOpen(false)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50">
+                  {profileImageUrl ? (
+                    <img src={profileImageUrl} alt="" className="h-6 w-6 rounded-full object-cover" />
+                  ) : (
                     <UserRound className="h-4 w-4" aria-hidden="true" />
-                    My Profile
-                  </Link>
-                ) : (
-                  <Link to="/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50">Dashboard</Link>
-                )}
+                  )}
+                  My Profile
+                </Link>
                 <Link to="/applications" className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50">Applications</Link>
                 <button onClick={handleSignOut} className="w-full text-left px-3 py-2 rounded-md text-base font-medium text-red-600 hover:bg-red-50">
                   Sign Out
