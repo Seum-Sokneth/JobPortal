@@ -3,13 +3,12 @@ import {
   BriefcaseBusiness,
   Camera,
   Fingerprint,
-  LogOut,
   Mail,
   Phone,
   Save,
   UserRound,
 } from "lucide-react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { useAuth } from "../../context/Authcontext";
 import {
   getMySeekerProfile,
@@ -18,8 +17,7 @@ import {
 } from "../../service/seekerProfileService";
 
 export default function SeekerProfile() {
-  const { user, logout, updateUser } = useAuth();
-  const navigate = useNavigate();
+  const { user, updateUser } = useAuth();
   const [profile, setProfile] = useState<SeekerProfileData | null>(null);
   const [fullname, setFullname] = useState("");
   const [email, setEmail] = useState("");
@@ -69,11 +67,6 @@ export default function SeekerProfile() {
   if (!user || user.role !== "jobseeker") {
     return <Navigate to="/login" replace />;
   }
-
-  const handleLogout = () => {
-    logout();
-    navigate("/", { replace: true });
-  };
 
   const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const image = event.target.files?.[0] ?? null;

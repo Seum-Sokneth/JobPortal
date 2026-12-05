@@ -92,17 +92,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <aside className="sticky top-16 h-[calc(100vh-4rem)] w-64 shrink-0 self-start bg-white border-r border-purple-100/60 flex flex-col justify-between p-6 select-none">
+    <aside className="sticky top-16 z-30 flex w-full shrink-0 flex-col justify-between self-start border-b border-purple-100/60 bg-white p-3 select-none md:h-[calc(100vh-4rem)] md:w-64 md:border-b-0 md:border-r md:p-6">
       {/* Top Header Section */}
       <div>
-        <div className="pb-6 border-b border-purple-100/60 mb-6">
-          <h1 className="text-2xl font-bold text-[#23063c] tracking-tight">
+        <div className="mb-3 border-b border-purple-100/60 pb-3 md:mb-6 md:pb-6">
+          <h1 className="text-xl font-bold tracking-tight text-[#23063c] md:text-2xl">
            JobPortal
           </h1>
         </div>
 
         {/* Navigation Menu */}
-        <nav className="space-y-3">
+        <nav className="flex gap-2 overflow-x-auto pb-1 md:flex-col md:space-y-3 md:overflow-visible md:pb-0">
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentTab === item.id;
@@ -113,7 +113,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 type="button"
                 aria-current={currentTab === item.id ? 'page' : undefined}
                 onClick={() => handleSelect(item.id)}
-                className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-150 ease-in-out ${
+                className={`flex w-auto min-w-max items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 ease-in-out md:w-full md:gap-3.5 md:px-4 md:py-3 ${
                   isActive
                     ? 'text-[#6B21A8] bg-purple-50/70 shadow-sm font-semibold'
                     : 'text-gray-600 hover:text-[#653cb2]'
@@ -132,7 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* User Profile Card */}
-      <div className="bg-[#F3EEFA] border border-purple-100/80 rounded-2xl p-3 flex items-center justify-between shadow-sm">
+      <div className="mt-3 hidden items-center justify-between rounded-2xl border border-purple-100/80 bg-[#F3EEFA] p-3 shadow-sm md:mt-0 md:flex">
         <div className="flex items-center gap-3 overflow-hidden">
           <div className="relative flex-shrink-0">
             <div className="w-10 h-10 rounded-xl bg-white text-purple-700 flex items-center justify-center font-bold border border-white">

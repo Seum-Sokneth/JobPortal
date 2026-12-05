@@ -146,16 +146,16 @@ export const AdminDashboard = () => {
   ] as const;
 
   return (
-    <main className="min-h-screen bg-gray-50 p-6 font-sans md:p-10">
-      <div className="mx-auto max-w-7xl space-y-8">
+    <main className="min-h-screen bg-gray-50 p-3 font-sans sm:p-5 lg:p-8">
+      <div className="mx-auto max-w-7xl space-y-5 sm:space-y-8">
         <header>
-          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Admin Overview</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 sm:text-3xl">Admin Overview</h1>
           <p className="mt-1 text-gray-500">Monitor users, companies, and job posts.</p>
         </header>
 
-        <section aria-label="Dashboard totals" className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+        <section aria-label="Dashboard totals" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {cards.map(({ label, value, icon: Icon, color }) => (
-            <div key={label} className="flex items-center justify-between rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+            <div key={label} className="flex items-center justify-between rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{label}</p>
                 <p className="mt-1 text-2xl font-bold text-gray-900">
@@ -170,14 +170,14 @@ export const AdminDashboard = () => {
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
-          <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-6 md:flex-row md:items-center">
-            <div className="flex w-fit rounded-xl bg-gray-100 p-1">
+          <div className="flex flex-col justify-between gap-3 border-b border-gray-100 p-3 sm:p-6 md:flex-row md:items-center">
+            <div className="flex w-full max-w-full overflow-x-auto rounded-xl bg-gray-100 p-1 sm:w-fit">
               {(["all", "seeker", "employer"] as const).map((filter) => (
                 <button
                   key={filter}
                   type="button"
                   onClick={() => changeFilter(filter)}
-                  className={`rounded-lg px-4 py-2 text-xs font-bold capitalize ${activeFilter === filter ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-900"}`}
+                  className={`min-w-max rounded-lg px-3 py-2 text-xs font-bold capitalize sm:px-4 ${activeFilter === filter ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-900"}`}
                 >
                   {filter === "all" ? "All Users" : filter === "seeker" ? "Job Seekers" : "Companies"}
                 </button>
@@ -194,15 +194,49 @@ export const AdminDashboard = () => {
                   setSearchTerm(event.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-4 text-sm outline-none focus:ring-2 focus:ring-blue-500 sm:w-64"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-4 text-sm outline-none focus:ring-2 focus:ring-blue-500 md:w-64"
               />
             </label>
           </div>
 
           {error && <p role="alert" className="p-6 text-sm text-rose-600">{error}</p>}
 
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
+          <div className="space-y-3 p-3 md:hidden">
+            {isLoading ? (
+              <p className="py-8 text-center text-sm text-gray-500">Loading users...</p>
+            ) : visibleUsers.length ? visibleUsers.map((user) => {
+              const company = user.role === "employer" ? companies.find((item) => item.employer_id === user.id) : undefined;
+              const seekerProfile = user.seeker_profile;
+              return (
+                <article key={user.id} className="rounded-xl border border-gray-100 p-4 shadow-sm">
+                  <div className="flex min-w-0 items-start gap-3">
+                    {seekerProfile?.profile_image_url ? (
+                      <img src={seekerProfile.profile_image_url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                    ) : company?.logo_url ? (
+                      <img src={company.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 font-semibold text-gray-500">{(seekerProfile?.fullname ?? company?.name ?? user.name).charAt(0).toUpperCase()}</div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-gray-900">{seekerProfile?.fullname ?? user.name}</p>
+                      {company && <p className="truncate text-xs text-gray-500">{company.name}</p>}
+                      <p className="mt-1 break-all text-sm text-gray-600">{seekerProfile?.email ?? user.email}</p>
+                      <p className="mt-1 text-xs capitalize text-gray-500">{seekerProfile ? "Job seeker" : user.role === "employer" ? "Company" : user.role} · {new Date(user.created_at).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => {
+                    setError(null);
+                    setDeleteTarget(activeFilter === "employer" && company ? { type: "company", company } : { type: "user", user });
+                  }} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100">
+                    <Trash2 className="h-4 w-4" />{activeFilter === "employer" && company ? "Delete Company" : "Delete User"}
+                  </button>
+                </article>
+              );
+            }) : <p className="py-8 text-center text-sm text-gray-500">No users found.</p>}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[760px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50 text-xs font-semibold text-gray-500">
                   <th className="px-6 py-3">Name / Company</th>
@@ -271,13 +305,13 @@ export const AdminDashboard = () => {
             </table>
           </div>
 
-          <footer className="flex items-center justify-between border-t border-gray-100 px-6 py-4 text-sm text-gray-500">
+          <footer className="flex flex-col gap-3 border-t border-gray-100 px-3 py-4 text-sm text-gray-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <span>
               {dashboard ? `Page ${dashboard.users.current_page} of ${dashboard.users.last_page} · ${activeFilter === "employer" ? visibleUsers.length : dashboard.users.total} ${activeFilter === "employer" ? "companies" : "users"}` : ""}
             </span>
-            <div className="flex gap-2">
-              <button type="button" disabled={!dashboard || page <= 1 || isLoading} onClick={() => setPage((current) => current - 1)} className="rounded-lg border px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
-              <button type="button" disabled={!dashboard || page >= dashboard.users.last_page || isLoading} onClick={() => setPage((current) => current + 1)} className="rounded-lg border px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+            <div className="flex gap-2 self-end sm:self-auto">
+              <button type="button" disabled={!dashboard || page <= 1 || isLoading} onClick={() => setPage((current) => current - 1)} className="min-h-10 rounded-lg border px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+              <button type="button" disabled={!dashboard || page >= dashboard.users.last_page || isLoading} onClick={() => setPage((current) => current + 1)} className="min-h-10 rounded-lg border px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
             </div>
           </footer>
         </section>

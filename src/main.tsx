@@ -5,17 +5,20 @@ import App from './App.tsx'
 import { AuthProvider } from './context/Authcontext'
 import { JobProvider } from './context/JobContext'
 import { ApplicationProvider } from './context/ApplicationContext'
+import { LanguageProvider } from './context/LanguageContext'
 
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
-      <JobProvider>
-        <ApplicationProvider>
-          <App />
-        </ApplicationProvider>
-      </JobProvider>
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <JobProvider>
+          <ApplicationProvider>
+            <App />
+          </ApplicationProvider>
+        </JobProvider>
+      </AuthProvider>
+    </LanguageProvider>
  
   </StrictMode>,
 )

@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @source "./";
 
+html {
+  font-family: "Battambang", "Noto Sans Khmer", sans-serif;
+}
+
 @keyframes infinite-scroll {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }

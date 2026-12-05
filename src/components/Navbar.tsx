@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import 'flag-icons/css/flag-icons.min.css';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
-  Bell, 
   Bookmark, 
   Menu, 
   X, 
   UserRound,
-  LogOut,
 } from 'lucide-react';
 import { useAuth } from '../context/Authcontext';
 import { getCompanies } from '../service/companyService';
 import { getSiteSetting, type SiteSetting } from '../service/settingService';
+import { useLanguage, type Language } from '../context/LanguageContext';
 
 // --- Types ---
 export interface NavItem {
@@ -28,6 +28,32 @@ const navLinks: NavItem[] = [
 
 ];
 
+const languageLabels: Record<Language, string> = { en: 'English', km: '\u{1781}\u{17d2}\u{1798}\u{17c2}\u{179a}' };
+
+function LanguageSwitcher() {
+  const { language, setLanguage } = useLanguage();
+
+  return (
+    <div className="inline-flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-sm" aria-label="Choose language">
+      {(['en', 'km'] as const).map((option) => (
+        <button
+          key={option}
+          type="button"
+          onClick={() => setLanguage(option)}
+          aria-pressed={language === option}
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors ${language === option ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`fi fi-${option === 'en' ? 'gb' : 'kh'}`}
+          />
+          <span>{languageLabels[option]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export const Navbar: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const { user, isAuthenticated, logout } = useAuth();
@@ -35,6 +61,7 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
   const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null);
   const [siteSetting, setSiteSetting] = useState<SiteSetting | null>(null);
+  const { t } = useLanguage();
   const profilePath = user?.role === 'jobseeker'
     ? '/profile'
     : user?.role === 'employer'
@@ -116,7 +143,7 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
+    <nav className="sticky top-0 z-55 border-b border-slate-200 bg-white shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative flex h-16 items-center justify-between">
           
@@ -133,26 +160,28 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Centered Desktop Navigation Links */}
-          <div className="absolute left-1/2 hidden -translate-x-1/2 items-center space-x-1 md:flex">
+          <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 whitespace-nowrap md:flex">
             {navLinks.map((link) => (
               <Link
                 key={link.label}
                 to={link.href}
                 onClick={() => handleNavClick(link.href)}
-                className="px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50 transition-colors"
+                aria-current={location.pathname === link.href ? 'page' : undefined}
+                className={`relative shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:origin-center after:scale-x-0 after:rounded-full after:bg-blue-600 after:transition-transform after:duration-200 after:content-[''] hover:text-blue-600 hover:after:scale-x-100 ${location.pathname === link.href ? 'text-blue-600 after:scale-x-100' : 'text-slate-700'}`}
               >
-                {link.label}
+                {t(({ Home: 'home', Companies: 'companies', 'About Us': 'about', 'Contact Us': 'contact' } as const)[link.label as 'Home' | 'Companies' | 'About Us' | 'Contact Us'])}
               </Link>
             ))}
             {isAuthenticated && (user?.role === 'employer' || user?.role === 'admin') && (
-              <Link to="/dashboard" className="px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50 transition-colors">
-                Dashboard
+              <Link to="/dashboard" className="relative shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition-colors after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:origin-center after:scale-x-0 after:rounded-full after:bg-blue-600 after:transition-transform after:duration-200 after:content-[''] hover:text-blue-600 hover:after:scale-x-100">
+                {t('dashboard')}
               </Link>
             )}
           </div>
 
           {/* Desktop Right Action Area */}
-          <div className="hidden md:flex items-center space-x-4">
+          <div className="hidden shrink-0 items-center gap-3 whitespace-nowrap md:flex">
+            <LanguageSwitcher />
             {user ? (
               <>
                 {/* Employer CTA or Jobseeker Saved Jobs */}
@@ -170,7 +199,7 @@ export const Navbar: React.FC = () => {
                   to={profilePath}
                   aria-label="My Profile"
                   title="My Profile"
-                  className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-indigo-600"
+                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-indigo-600"
                 >
                   {profileImageUrl ? (
                     <img
@@ -183,25 +212,16 @@ export const Navbar: React.FC = () => {
                       <UserRound className="h-4 w-4" aria-hidden="true" />
                     </span>
                   )}
-                  <span>Profile</span>
+                  <span>{t('profile')}</span>
                 </Link>
-
-                {/* Notifications */}
-                {/* <button 
-                  aria-label="Notifications"
-                  className="p-2 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-full transition-colors relative"
-                >
-                  <Bell className="h-5 w-5" />
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 bg-indigo-600 rounded-full ring-2 ring-white" />
-                </button> */}
 
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 border-2"
+                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border-2 px-2 py-1 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
                 >
                   {/* <LogOut className="h-4 w-4" aria-hidden="true" /> */}
-                  Sign Out
+                  {t('signOut')}
                 </button>
 
               </>
@@ -210,15 +230,15 @@ export const Navbar: React.FC = () => {
               <div className="flex items-center space-x-3">
                 <a
                   href="/login"
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:text-indigo-600 transition-colors"
+                  className="whitespace-nowrap px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:text-indigo-600"
                 >
-                 Login
+                 {t('login')}
                 </a>
                 <a
                   href="/register"
-                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors shadow-sm"
+                  className="whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
                 >
-                  Register
+                  {t('register')}
                 </a>
               </div>
             )}
@@ -239,15 +259,16 @@ export const Navbar: React.FC = () => {
       {/* Mobile Menu Dropdown */}
       {isMobileMenuOpen && (
         <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-2 pb-6 space-y-3">
+          <LanguageSwitcher />
           <div className="space-y-1">
             {navLinks.map((link) => (
               <Link
                 key={link.label}
                 to={link.href}
-                className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50"
+                className="block whitespace-nowrap rounded-md px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
                 onClick={() => handleNavClick(link.href)}
               >
-                {link.label}
+                {t(({ Home: 'home', Companies: 'companies', 'About Us': 'about', 'Contact Us': 'contact' } as const)[link.label as 'Home' | 'Companies' | 'About Us' | 'Contact Us'])}
               </Link>
             ))}
             {isAuthenticated && (user?.role === 'employer' || user?.role === 'admin') && (
@@ -256,7 +277,7 @@ export const Navbar: React.FC = () => {
                 className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-slate-50"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                Dashboard
+                {t('dashboard')}
               </Link>
             )}
           </div>
@@ -291,7 +312,7 @@ export const Navbar: React.FC = () => {
                 </Link>
                 <Link to="/applications" className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50">Applications</Link>
                 <button onClick={handleSignOut} className="w-full text-left px-3 py-2 rounded-md text-base font-medium text-red-600 hover:bg-red-50">
-                  Sign Out
+                  {t('signOut')}
                 </button>
               </div>
             ) : (
@@ -300,13 +321,13 @@ export const Navbar: React.FC = () => {
                   href="/login"
                   className="w-full text-center px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  Sign In
+                  {t('signIn')}
                 </a>
                 <a
                   href="/register"
                   className="w-full text-center px-4 py-2 rounded-lg bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700"
                 >
-                  Register
+                  {t('register')}
                 </a>
               </div>
             )}
